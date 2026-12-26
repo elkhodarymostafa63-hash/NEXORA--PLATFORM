@@ -1,0 +1,48 @@
+name: Bootstrap
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Create and sync Android project
+        working-directory: apps/client
+        run: |
+          [ -d android ] || pnpm exec cap add android
+          pnpm exec cap sync android
+      - name: Build and verify debug APK
+        working-directory: apps/client/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexora-debug-apk
+          path: apps/client/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Commit lockfile and Android project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml apps/client/android
+          git ls-files --error-unmatch apps/client/android/gradle/wrapper/gradle-wrapper.jar
+          git diff --cached --quiet || git commit -m "chore: add lockfile and Android project"
+          git push
