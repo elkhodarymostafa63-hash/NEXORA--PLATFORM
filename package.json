@@ -1,0 +1,12 @@
+{
+  "name": "nexora",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "engines": { "node": ">=22.22" },
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "typecheck": "pnpm --filter client typecheck",
+    "test": "pnpm --filter client test",
+    "build": "pnpm --filter client build"
+  }
+}
